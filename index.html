@@ -3347,6 +3347,17 @@
                 const midi = planning[jour] && planning[jour].midi;
                 const soir = planning[jour] && planning[jour].soir;
                 
+                const afficherRepas = (repas) => {
+                    if (!repas) return '<span style="font-size: 0.85em; color: #999;">Glissez une recette</span>';
+                    
+                    const isCommunaute = repas.auteur || repas.type === 'communaute';
+                    return `
+                        <div class="plat-info">${repas.nom}</div>
+                        ${isCommunaute ? '<div style="font-size: 0.8em; color: #4CAF50; font-weight: bold;">🌍 Communauté</div>' : '<div style="font-size: 0.8em; color: #666;">📖 Ma recette</div>'}
+                        <div style="font-size: 0.75em; color: #999; margin-top: 3px;">⏱️ ${repas.temps} • 👥 ${repas.p} pers.</div>
+                    `;
+                };
+                
                 return `
                     <div class="jour-item">
                         <div class="jour-header"><h3>${jour}</h3></div>
@@ -3359,11 +3370,8 @@
                                  ondrop="drop(event)">
                                 <div class="repas-label">🌞 Midi</div>
                                 <div class="repas-content ${!midi ? 'empty' : ''}">
-                                    ${midi ? `
-                                        <div class="plat-info">${midi.nom}</div>
-                                        ${midi.auteur ? '<div style="font-size: 0.8em; color: #666;">🌍 Recette communautaire</div>' : ''}
-                                        <button class="delete-btn" onclick="retirerRepas('${jour}', 'midi')">Retirer</button>
-                                    ` : '<span style="font-size: 0.85em; color: #999;">Glissez une recette</span>'}
+                                    ${afficherRepas(midi)}
+                                    ${midi ? `<button class="delete-btn" onclick="retirerRepas('${jour}', 'midi')">Retirer</button>` : ''}
                                 </div>
                             </div>
                             <div class="repas-slot soir" 
@@ -3374,11 +3382,8 @@
                                  ondrop="drop(event)">
                                 <div class="repas-label">🌙 Soir</div>
                                 <div class="repas-content ${!soir ? 'empty' : ''}">
-                                    ${soir ? `
-                                        <div class="plat-info">${soir.nom}</div>
-                                        ${soir.auteur ? '<div style="font-size: 0.8em; color: #666;">🌍 Recette communautaire</div>' : ''}
-                                        <button class="delete-btn" onclick="retirerRepas('${jour}', 'soir')">Retirer</button>
-                                    ` : '<span style="font-size: 0.85em; color: #999;">Glissez une recette</span>'}
+                                    ${afficherRepas(soir)}
+                                    ${soir ? `<button class="delete-btn" onclick="retirerRepas('${jour}', 'soir')">Retirer</button>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -3429,14 +3434,32 @@
             let recette;
             if (draggedRecetteType === 'communaute') {
                 recette = recettesCommunaute.find(r => r.id === draggedRecetteId);
+                console.log('Recette communauté trouvée:', recette);
             } else {
                 recette = getToutesRecettes().find(r => r.id == draggedRecetteId);
+                console.log('Recette locale trouvée:', recette);
             }
             
-            if (!recette) return;
+            if (!recette) {
+                console.error('Recette non trouvée! ID:', draggedRecetteId, 'Type:', draggedRecetteType);
+                afficherNotification('❌ Erreur: recette non trouvée');
+                return;
+            }
             
             if (!planning[jour]) planning[jour] = {};
-            planning[jour][moment] = recette;
+            
+            // Créer une copie simplifiée de la recette pour le planning
+            planning[jour][moment] = {
+                id: recette.id,
+                nom: recette.nom,
+                cat: recette.cat,
+                temps: recette.temps,
+                p: recette.p,
+                ing: recette.ing,
+                rec: recette.rec,
+                auteur: recette.auteur || null,
+                type: draggedRecetteType
+            };
             
             localStorage.setItem('planning', JSON.stringify(planning));
             afficherPlanning();
