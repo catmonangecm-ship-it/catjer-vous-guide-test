@@ -1,0 +1,3809 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planificateur de Repas Complet - Version Unifiée</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Comic Sans MS', 'Segoe UI', sans-serif;
+            background: linear-gradient(45deg, #FF6B9D, #C06C84, #6C5B7B, #355C7D);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; }
+
+        .mode-demo-banner {
+            background: linear-gradient(135deg, #FF6B00, #FF8C00);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 25px rgba(255, 107, 0, 0.4);
+            text-align: center;
+            font-weight: bold;
+            display: none;
+            animation: pulse 2s ease infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .header {
+            background: white;
+            border-radius: 30px;
+            padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            animation: bounceIn 0.6s ease;
+            border: 5px solid #FF6B9D;
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .header h1 {
+            background: linear-gradient(45deg, #FF6B9D, #FFA07A, #FFD700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p { color: #666; font-size: 1.1em; margin-bottom: 5px; }
+        .credit { color: #999; font-size: 0.9em; font-style: italic; }
+
+        .nav-buttons { display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap; }
+
+        .nav-btn {
+            background: white;
+            border: 4px solid #FF6B9D;
+            padding: 18px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: bold;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            box-shadow: 0 8px 20px rgba(255, 107, 157, 0.3);
+            color: #FF6B9D;
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-5px) rotate(2deg);
+            box-shadow: 0 12px 30px rgba(255, 107, 157, 0.5);
+        }
+
+        .nav-btn.active {
+            background: linear-gradient(135deg, #FF6B9D, #FFA07A);
+            color: white;
+            border-color: white;
+            transform: scale(1.1);
+        }
+
+        .view { display: none; }
+        .view.active { display: block; }
+
+        .content { display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
+        
+        @media (max-width: 1200px) {
+            .content { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+            animation: slideUp 0.5s ease;
+            border: 5px solid #FFD700;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card h2 {
+            background: linear-gradient(45deg, #FF6B9D, #FFA07A);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+        }
+
+        .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 25px; }
+
+        .filter-btn {
+            background: linear-gradient(135deg, #FFE5EC, #FFF0F5);
+            border: 3px solid #FF6B9D;
+            padding: 12px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            color: #FF6B9D;
+        }
+
+        .filter-btn:hover {
+            transform: scale(1.1) rotate(-3deg);
+            box-shadow: 0 8px 20px rgba(255, 107, 157, 0.4);
+        }
+
+        .filter-btn.active {
+            background: linear-gradient(135deg, #FF6B9D, #FFA07A);
+            color: white;
+            transform: scale(1.15);
+            border-color: #FFD700;
+        }
+
+        .recette-list {
+            display: grid;
+            gap: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .recette-list::-webkit-scrollbar { width: 12px; }
+        .recette-list::-webkit-scrollbar-track { background: #FFE5EC; border-radius: 10px; }
+        .recette-list::-webkit-scrollbar-thumb { background: linear-gradient(135deg, #FF6B9D, #FFA07A); border-radius: 10px; }
+
+        .recette-item {
+            background: linear-gradient(135deg, #FFF0F5, #FFFACD);
+            border: 4px solid #FFD700;
+            border-radius: 20px;
+            padding: 20px;
+            cursor: grab;
+            transition: all 0.3s ease;
+            position: relative;
+            box-shadow: 0 8px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .recette-item:hover {
+            transform: translateY(-8px) rotate(1deg);
+            box-shadow: 0 15px 35px rgba(255, 107, 157, 0.5);
+            border-color: #FF6B9D;
+        }
+
+        .recette-item:active { cursor: grabbing; }
+        .recette-item.dragging { opacity: 0.5; transform: scale(0.9); }
+        .recette-item.perso { background: linear-gradient(135deg, #E6E6FA, #FFE4E1); border-color: #9370DB; }
+
+        .badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #FF6B9D, #FFA07A);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .badge.perso { background: linear-gradient(135deg, #9370DB, #BA55D3); }
+
+        .community-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #4CAF50, #66BB6A);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.75em;
+            margin-left: 8px;
+        }
+
+        .trending-badge {
+            background: linear-gradient(135deg, #FF6B00, #FF8C00);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.75em;
+            margin-left: 8px;
+        }
+
+        .recette-item h3 { color: #333; margin-bottom: 10px; font-size: 1.3em; }
+
+        .rating { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+
+        .star {
+            font-size: 1.5em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .star.empty { color: #DDD; }
+        .star.filled { color: #FFD700; text-shadow: 0 0 5px rgba(255, 215, 0, 0.5); }
+        .star:hover { transform: scale(1.3) rotate(15deg); }
+
+        .rating-display { color: #666; font-size: 0.9em; font-weight: bold; }
+        .global-rating { display: flex; align-items: center; gap: 5px; margin-top: 8px; }
+        .rating-count { color: #666; font-size: 0.85em; }
+        .author-name { color: #9370DB; font-weight: bold; font-size: 0.85em; margin-top: 5px; }
+        .community-stats { display: flex; gap: 10px; margin-top: 10px; font-size: 0.85em; color: #666; }
+        .stat-item { display: flex; align-items: center; gap: 5px; }
+
+        .delete-mini-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, #FF1744, #FF5252);
+            color: white;
+            border: none;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            font-size: 1.5em;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 10px rgba(255, 23, 68, 0.4);
+        }
+
+        .delete-mini-btn:hover { transform: rotate(90deg) scale(1.2); }
+
+        .share-btn {
+            background: linear-gradient(135deg, #4CAF50, #66BB6A);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 10px rgba(76, 175, 80, 0.3);
+            width: 100%;
+        }
+
+        .share-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 15px rgba(76, 175, 80, 0.5);
+        }
+
+        .report-btn {
+            background: linear-gradient(135deg, #FF1744, #FF5252);
+            color: white;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.85em;
+            margin-left: 10px;
+            transition: all 0.3s;
+        }
+
+        .report-btn:hover { transform: scale(1.1); }
+
+        .planning-grid { display: grid; gap: 20px; }
+
+        .jour-item {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            border: 4px solid #FFD700;
+            box-shadow: 0 8px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .jour-header { text-align: center; margin-bottom: 15px; }
+
+        .jour-header h3 {
+            background: linear-gradient(45deg, #FF6B9D, #FFA07A);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 1.5em;
+        }
+
+        .repas-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        
+        @media (max-width: 768px) {
+            .repas-container { grid-template-columns: 1fr; }
+        }
+
+        .repas-slot {
+            background: linear-gradient(135deg, #FFF0F5, #FFFACD);
+            border: 3px dashed #DDD;
+            border-radius: 15px;
+            padding: 15px;
+            min-height: 100px;
+            transition: all 0.3s;
+        }
+
+        .repas-slot.dragover {
+            background: linear-gradient(135deg, #FFE5EC, #FFF8DC);
+            border-color: #FF6B9D;
+            border-style: solid;
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(255, 107, 157, 0.4);
+        }
+
+        .repas-label { font-weight: bold; color: #FF6B9D; margin-bottom: 8px; font-size: 1.1em; }
+
+        .repas-content {
+            background: white;
+            border-radius: 10px;
+            padding: 12px;
+            min-height: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .repas-content.empty { border: 2px dashed #DDD; }
+        .plat-info { font-weight: bold; color: #333; text-align: center; margin-bottom: 8px; }
+
+        .delete-btn {
+            background: linear-gradient(135deg, #FF1744, #FF5252);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.85em;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .delete-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 10px rgba(255, 23, 68, 0.4);
+        }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+        .empty-state-icon { font-size: 4em; margin-bottom: 20px; animation: bounce 2s ease infinite; }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .empty-state h3 { font-size: 1.5em; margin-bottom: 10px; color: #666; }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .modal.active {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 30px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            border: 5px solid #FFD700;
+            animation: scaleIn 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-content::-webkit-scrollbar { width: 12px; }
+        .modal-content::-webkit-scrollbar-track { background: #FFE5EC; border-radius: 10px; }
+        .modal-content::-webkit-scrollbar-thumb { background: linear-gradient(135deg, #FF6B9D, #FFA07A); border-radius: 10px; }
+
+        .close-modal {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #FF1744, #FF5252);
+            color: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            font-size: 1.8em;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 10px rgba(255, 23, 68, 0.4);
+        }
+
+        .close-modal:hover { transform: rotate(90deg) scale(1.2); }
+
+        .modal-content h2 {
+            background: linear-gradient(45deg, #FF6B9D, #FFA07A);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 2em;
+            margin-bottom: 20px;
+        }
+
+        .modal-section { margin-bottom: 30px; }
+
+        .modal-section h3 {
+            color: #FF6B9D;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #FFD700;
+        }
+
+        .ingredient-item {
+            background: linear-gradient(135deg, #FFF0F5, #FFFACD);
+            border: 3px solid #FFD700;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .ingredient-item:hover {
+            transform: translateX(10px);
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+        }
+
+        .ingredient-info { flex: 1; }
+        .ingredient-nom { font-weight: bold; color: #333; font-size: 1.1em; }
+        .ingredient-qte { color: #666; font-size: 0.95em; }
+
+        .etape-item {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            animation: slideInRight 0.5s ease;
+        }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(-30px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .etape-numero {
+            background: linear-gradient(135deg, #FF6B9D, #FFA07A);
+            color: white;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2em;
+            flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(255, 107, 157, 0.4);
+        }
+
+        .etape-text {
+            background: linear-gradient(135deg, #FFF0F5, #FFFACD);
+            padding: 15px;
+            border-radius: 15px;
+            line-height: 1.6;
+            flex: 1;
+            border: 3px solid #FFD700;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #FF6B9D, #FFA07A);
+            color: white;
+            border: none;
+            padding: 18px 35px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1.2em;
+            font-weight: bold;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            box-shadow: 0 8px 20px rgba(255, 107, 157, 0.4);
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 12px 30px rgba(255, 107, 157, 0.6);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6C5B7B, #355C7D);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-secondary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 15px rgba(53, 92, 125, 0.5);
+        }
+
+        .form-group { margin-bottom: 20px; }
+
+        .form-group label {
+            display: block;
+            color: #FF6B9D;
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 3px solid #FFD700;
+            border-radius: 15px;
+            font-family: inherit;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #FF6B9D;
+            box-shadow: 0 0 15px rgba(255, 107, 157, 0.3);
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            padding: 15px;
+            background: linear-gradient(135deg, #FFF0F5, #FFFACD);
+            border-radius: 15px;
+            transition: all 0.3s;
+        }
+
+        .checkbox-label:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 25px;
+            height: 25px;
+            cursor: pointer;
+        }
+
+        .sync-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 25px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+            display: none;
+            z-index: 10000;
+            animation: slideInUp 0.3s ease;
+        }
+
+        @keyframes slideInUp {
+            from { transform: translateY(100px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .sync-indicator.active { display: block; }
+
+        .liste-courses { max-height: 500px; overflow-y: auto; padding-right: 10px; }
+
+        .ingredient-courses {
+            background: linear-gradient(135deg, #FFF0F5, #FFFACD);
+            border: 3px solid #FFD700;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .ingredient-courses:hover {
+            transform: translateX(10px);
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+        }
+
+        .ingredient-courses.copie {
+            background: linear-gradient(135deg, #E6F4EA, #E8F5E9);
+            border-color: #4CAF50;
+        }
+
+        .ingredient-courses.ajoute {
+            background: linear-gradient(135deg, #E3F2FD, #E1F5FE);
+            border-color: #2196F3;
+        }
+
+        .badge-etat {
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .badge-copie { background: linear-gradient(135deg, #4CAF50, #66BB6A); color: white; }
+        .badge-panier { background: linear-gradient(135deg, #2196F3, #42A5F5); color: white; }
+
+        .supermarche-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .supermarche-btn {
+            background: white;
+            border: 4px solid #FFD700;
+            border-radius: 20px;
+            padding: 20px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .supermarche-btn:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 30px rgba(255, 215, 0, 0.5);
+            border-color: #FF6B9D;
+        }
+
+        .supermarche-btn.selected {
+            background: linear-gradient(135deg, #FF6B9D, #FFA07A);
+            color: white;
+            border-color: white;
+            transform: scale(1.1);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #FFF0F5, #FFFACD);
+            border: 4px solid #FFD700;
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(255, 215, 0, 0.3);
+            transition: all 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 35px rgba(255, 107, 157, 0.4);
+        }
+
+        .stat-number {
+            font-size: 3em;
+            font-weight: bold;
+            background: linear-gradient(45deg, #FF6B9D, #FFA07A);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-label { color: #666; font-size: 1.1em; margin-top: 10px; }
+
+        .action-buttons { display: flex; gap: 15px; margin-top: 25px; }
+
+        .action-btn {
+            flex: 1;
+            background: linear-gradient(135deg, #6C5B7B, #355C7D);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            font-size: 1em;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(53, 92, 125, 0.5);
+        }
+
+        .action-btn.danger { background: linear-gradient(135deg, #FF1744, #FF5252); }
+        .action-btn.success { background: linear-gradient(135deg, #4CAF50, #66BB6A); }
+
+        .filter-community { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+
+        .community-filter-btn {
+            background: white;
+            border: 3px solid #4CAF50;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            color: #4CAF50;
+        }
+
+        .community-filter-btn:hover { transform: scale(1.05); }
+        .community-filter-btn.active { background: linear-gradient(135deg, #4CAF50, #66BB6A); color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="mode-demo-banner" id="mode-demo-banner">
+            ⚠️ MODE DÉMO : Firebase non disponible. Fonctionnement local uniquement.
+        </div>
+
+        <div class="header">
+            <h1>🍽️ Planificateur de Repas Complet</h1>
+            <p>Planifiez vos repas, créez vos recettes et partagez avec la communauté !</p>
+            <p class="credit">Version Unifiée • 56 recettes incluses</p>
+        </div>
+
+        <div class="nav-buttons">
+            <button class="nav-btn active" onclick="changerVue('recettes')">📖 Mes Recettes</button>
+            <button class="nav-btn" onclick="changerVue('communaute')">🌍 Communauté</button>
+            <button class="nav-btn" onclick="changerVue('planning')">📅 Planning Hebdo</button>
+            <button class="nav-btn" onclick="changerVue('courses')">🛒 Liste de Courses</button>
+        </div>
+
+        <div id="view-recettes" class="view active">
+            <div class="content">
+                <div class="card">
+                    <h2>📚 Catalogue</h2>
+                    <div id="filters" class="filters"></div>
+                    <button class="btn-primary" onclick="ouvrirModalNouvelleRecette()">
+                        ✨ Créer ma recette
+                    </button>
+                </div>
+                <div class="card">
+                    <h2>🍳 Recettes Disponibles</h2>
+                    <div id="recette-list" class="recette-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-communaute" class="view">
+            <div class="card">
+                <h2>🌍 Recettes Partagées</h2>
+                
+                <div class="stats-grid" id="stats-communaute">
+                    <div class="stat-card">
+                        <div class="stat-number" id="stat-total">0</div>
+                        <div class="stat-label">Recettes partagées</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="stat-notes">0</div>
+                        <div class="stat-label">Notes totales</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="stat-users">0</div>
+                        <div class="stat-label">Contributeurs</div>
+                    </div>
+                </div>
+
+                <div class="filter-community">
+                    <button class="community-filter-btn active" onclick="filtrerCommunaute('toutes')">🌍 Toutes</button>
+                    <button class="community-filter-btn" onclick="filtrerCommunaute('populaires')">🔥 Populaires</button>
+                    <button class="community-filter-btn" onclick="filtrerCommunaute('recentes')">🆕 Récentes</button>
+                    <button class="community-filter-btn" onclick="filtrerCommunaute('mieuxnotees')">⭐ Mieux notées</button>
+                </div>
+
+                <div id="recette-list-communaute" class="recette-list"></div>
+            </div>
+        </div>
+
+        <div id="view-planning" class="view">
+            <div class="card">
+                <h2>📅 Planning de la Semaine</h2>
+                <p style="color: #666; margin-bottom: 20px;">Glissez-déposez vos recettes sur les repas</p>
+                <div id="planning-complet" class="planning-grid"></div>
+                <div class="action-buttons">
+                    <button class="action-btn danger" onclick="viderPlanning()">🗑️ Vider</button>
+                    <button class="action-btn success" onclick="genererCourses()">🛒 Générer Courses</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-courses" class="view">
+            <div class="card">
+                <h2>🛒 Ma Liste de Courses</h2>
+                <div id="liste-courses" class="liste-courses"></div>
+                
+                <div style="margin-top: 30px; padding-top: 30px; border-top: 3px solid #FFD700;">
+                    <h3 style="color: #FF6B9D; margin-bottom: 20px;">🏪 Commander sur Chronodrive</h3>
+                    <div class="supermarche-grid">
+                        <div class="supermarche-btn" onclick="choisirSupermarche('auchan')">
+                            <div style="font-size: 2em; margin-bottom: 10px;">🅰️</div>
+                            <div>Auchan Drive</div>
+                        </div>
+                        <div class="supermarche-btn" onclick="choisirSupermarche('carrefour')">
+                            <div style="font-size: 2em; margin-bottom: 10px;">🅲</div>
+                            <div>Carrefour Drive</div>
+                        </div>
+                        <div class="supermarche-btn" onclick="choisirSupermarche('leclerc')">
+                            <div style="font-size: 2em; margin-bottom: 10px;">🅴</div>
+                            <div>Leclerc Drive</div>
+                        </div>
+                        <div class="supermarche-btn" onclick="choisirSupermarche('intermarche')">
+                            <div style="font-size: 2em; margin-bottom: 10px;">🅸</div>
+                            <div>Intermarché</div>
+                        </div>
+                    </div>
+                    
+                    <div id="actions-supermarche" style="margin-top: 25px; display: none;">
+                        <div class="action-buttons">
+                            <button class="action-btn" id="btn-recherche" onclick="allerRecherche()">
+                                🔍 Rechercher
+                            </button>
+                            <button class="action-btn success" onclick="copierListeCourses()">
+                                📋 Copier la liste
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="action-buttons" style="margin-top: 30px;">
+                    <button class="action-btn danger" onclick="viderCourses()">🗑️ Vider</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-recette" class="modal">
+            <div class="modal-content">
+                <button class="close-modal" onclick="fermerModalRecette()">×</button>
+                <h2 id="modal-nom"></h2>
+                <div style="display: flex; gap: 20px; margin-bottom: 20px; color: #666;">
+                    <span id="modal-temps"></span>
+                    <span id="modal-portions"></span>
+                    <span id="modal-categorie"></span>
+                </div>
+                
+                <div id="modal-author" style="display: none;">
+                    <div class="author-name">👤 Par : <span id="modal-author-name"></span></div>
+                </div>
+
+                <div class="modal-section">
+                    <h3>🥘 Ingrédients</h3>
+                    <div id="modal-ingredients"></div>
+                </div>
+
+                <div class="modal-section">
+                    <h3>👨‍🍳 Étapes</h3>
+                    <div id="modal-etapes"></div>
+                </div>
+
+                <div id="modal-community-actions"></div>
+            </div>
+        </div>
+
+        <div id="modal-nouvelle-recette" class="modal">
+            <div class="modal-content">
+                <button class="close-modal" onclick="fermerModalNouvelleRecette()">×</button>
+                <h2>✨ Créer une Nouvelle Recette</h2>
+                
+                <form id="form-nouvelle-recette" onsubmit="sauvegarderNouvelleRecette(event)">
+                    <div class="form-group">
+                        <label>📝 Nom de la recette *</label>
+                        <input type="text" id="nom-recette" required placeholder="Ex: Tarte aux pommes">
+                    </div>
+
+                    <div class="form-group">
+                        <label>📂 Catégorie *</label>
+                        <select id="categorie-recette" required>
+                            <option value="">-- Choisir --</option>
+                            <option value="Pâtes">Pâtes</option>
+                            <option value="Viandes">Viandes</option>
+                            <option value="Poissons">Poissons</option>
+                            <option value="Végétarien">Végétarien</option>
+                            <option value="Soupes">Soupes</option>
+                            <option value="Salades">Salades</option>
+                            <option value="Tartes">Tartes</option>
+                            <option value="Desserts">Desserts</option>
+                            <option value="Diabétique">Diabétique</option>
+                        </select>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label>⏱️ Temps de préparation</label>
+                            <input type="text" id="temps-recette" placeholder="Ex: 30min">
+                        </div>
+
+                        <div class="form-group">
+                            <label>👥 Nombre de portions *</label>
+                            <input type="number" id="portions-recette" required min="1" value="4">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>🥘 Ingrédients *</label>
+                        <div id="ingredients-inputs">
+                            <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 12px; margin-bottom: 10px;">
+                                <input type="text" placeholder="Nom" class="ing-nom" required style="padding: 10px; border: 2px solid #FFD700; border-radius: 10px;">
+                                <input type="text" placeholder="Quantité" class="ing-qte" required style="padding: 10px; border: 2px solid #FFD700; border-radius: 10px;">
+                                <button type="button" onclick="this.parentElement.remove()" style="background: #FF1744; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer;">−</button>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-secondary" onclick="ajouterIngredient()">+ Ajouter</button>
+                    </div>
+
+                    <div class="form-group">
+                        <label>👨‍🍳 Étapes *</label>
+                        <div id="etapes-list">
+                            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                                <div style="background: #FF6B9D; color: white; width: 35px; height: 35px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">1</div>
+                                <textarea rows="3" class="etape-text" required placeholder="Étape 1..." style="flex: 1; padding: 10px; border: 2px solid #FFD700; border-radius: 10px; font-family: inherit;"></textarea>
+                                <button type="button" onclick="this.parentElement.remove(); renumeroterEtapes()" style="background: #FF1744; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer; height: 35px;">−</button>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-secondary" onclick="ajouterEtape()">+ Ajouter</button>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="partager-recette">
+                            <span>🌍 Partager avec la communauté</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group" id="auteur-group" style="display: none;">
+                        <label>👤 Votre pseudo</label>
+                        <input type="text" id="auteur-recette" placeholder="Ex: ChefPro2024">
+                    </div>
+
+                    <button type="submit" class="btn-primary">💾 Sauvegarder</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="sync-indicator" class="sync-indicator">
+            <span id="sync-text">✅ Synchronisé</span>
+        </div>
+    </div>
+
+    <script>
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAKBumX5N0SF9xu7Itz3oJwT4gCcxctQds",
+            authDomain: "catjer-vous-guide.firebaseapp.com",
+            databaseURL: "https://catjer-vous-guide-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "catjer-vous-guide",
+            storageBucket: "catjer-vous-guide.firebasestorage.app",
+            messagingSenderId: "353077764979",
+            appId: "1:353077764979:web:1f0704368ea5814d1c1b06"
+        };
+
+        let database;
+        let useMockData = false;
+        
+        if (typeof firebase === 'undefined') {
+            console.error('❌ Firebase non chargé ! Passage en mode démo.');
+            useMockData = true;
+        } else {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                database = firebase.database();
+                console.log('✅ Firebase initialisé !');
+            } catch (error) {
+                console.error('❌ Erreur Firebase:', error);
+                useMockData = true;
+            }
+        }
+
+        const recettesPredefinies = [
+        {
+                "id": 1,
+                "nom": "Pâtes Carbonara",
+                "cat": "Pâtes",
+                "temps": "20min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Spaghetti",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Lardons",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Parmesan",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Crème",
+                                "q": "20cl"
+                        }
+                ],
+                "rec": [
+                        "Cuire les pâtes al dente.",
+                        "Faire revenir les lardons.",
+                        "Mélanger œufs, crème et parmesan.",
+                        "Ajouter aux pâtes hors du feu.",
+                        "Poivrer généreusement."
+                ]
+        },
+        {
+                "id": 2,
+                "nom": "Pâtes Bolognaise",
+                "cat": "Pâtes",
+                "temps": "45min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pâtes",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Viande hachée",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "800g"
+                        },
+                        {
+                                "n": "Oignons",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "3 gousses"
+                        }
+                ],
+                "rec": [
+                        "Faire revenir oignons et ail.",
+                        "Ajouter la viande et dorer.",
+                        "Ajouter tomates et herbes.",
+                        "Mijoter 30min.",
+                        "Servir sur pâtes."
+                ]
+        },
+        {
+                "id": 3,
+                "nom": "Lasagnes",
+                "cat": "Pâtes",
+                "temps": "1h30",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Plaques lasagnes",
+                                "q": "12"
+                        },
+                        {
+                                "n": "Viande hachée",
+                                "q": "600g"
+                        },
+                        {
+                                "n": "Béchamel",
+                                "q": "50cl"
+                        },
+                        {
+                                "n": "Mozzarella",
+                                "q": "200g"
+                        }
+                ],
+                "rec": [
+                        "Préparer bolognaise.",
+                        "Alterner pâtes, bolognaise, béchamel.",
+                        "Terminer par fromages.",
+                        "Four 180°C 40min."
+                ]
+        },
+        {
+                "id": 4,
+                "nom": "Pâtes aux Fruits de Mer",
+                "cat": "Pâtes",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Linguine",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Fruits de mer",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "4 gousses"
+                        },
+                        {
+                                "n": "Vin blanc",
+                                "q": "15cl"
+                        },
+                        {
+                                "n": "Persil",
+                                "q": "1 bouquet"
+                        }
+                ],
+                "rec": [
+                        "Cuire les pâtes.",
+                        "Faire revenir ail dans huile d'olive.",
+                        "Ajouter fruits de mer et vin blanc.",
+                        "Mélanger avec pâtes et persil.",
+                        "Servir immédiatement."
+                ]
+        },
+        {
+                "id": 5,
+                "nom": "Pâtes Pesto",
+                "cat": "Pâtes",
+                "temps": "15min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pâtes courtes",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Pesto",
+                                "q": "150g"
+                        },
+                        {
+                                "n": "Tomates cerises",
+                                "q": "250g"
+                        },
+                        {
+                                "n": "Parmesan",
+                                "q": "80g"
+                        },
+                        {
+                                "n": "Pignons",
+                                "q": "50g"
+                        }
+                ],
+                "rec": [
+                        "Cuire les pâtes.",
+                        "Griller les pignons.",
+                        "Mélanger pâtes chaudes avec pesto.",
+                        "Ajouter tomates coupées.",
+                        "Parsemer de parmesan et pignons."
+                ]
+        },
+        {
+                "id": 6,
+                "nom": "Pâtes Crème Champignons",
+                "cat": "Pâtes",
+                "temps": "25min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Tagliatelles",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Champignons",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Crème fraîche",
+                                "q": "30cl"
+                        },
+                        {
+                                "n": "Échalotes",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Persil",
+                                "q": "1 bouquet"
+                        }
+                ],
+                "rec": [
+                        "Cuire les pâtes.",
+                        "Faire revenir échalotes et champignons.",
+                        "Ajouter crème et laisser réduire.",
+                        "Mélanger avec pâtes.",
+                        "Parsemer de persil."
+                ]
+        },
+        {
+                "id": 7,
+                "nom": "Poulet Rôti",
+                "cat": "Viandes",
+                "temps": "1h30",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Poulet",
+                                "q": "1.5kg"
+                        },
+                        {
+                                "n": "Pommes de terre",
+                                "q": "800g"
+                        },
+                        {
+                                "n": "Carottes",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Herbes",
+                                "q": "2 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Préchauffer four 200°C.",
+                        "Assaisonner le poulet.",
+                        "Disposer légumes autour.",
+                        "Enfourner 1h30.",
+                        "Arroser régulièrement."
+                ]
+        },
+        {
+                "id": 8,
+                "nom": "Poulet Curry",
+                "cat": "Viandes",
+                "temps": "35min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Blancs de poulet",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Curry",
+                                "q": "3 c.à.s"
+                        },
+                        {
+                                "n": "Lait coco",
+                                "q": "40cl"
+                        },
+                        {
+                                "n": "Oignons",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Riz",
+                                "q": "300g"
+                        }
+                ],
+                "rec": [
+                        "Couper poulet en morceaux.",
+                        "Faire revenir avec oignons.",
+                        "Ajouter curry et lait coco.",
+                        "Mijoter 20min.",
+                        "Servir avec riz."
+                ]
+        },
+        {
+                "id": 9,
+                "nom": "Bœuf Bourguignon",
+                "cat": "Viandes",
+                "temps": "2h30",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Bœuf",
+                                "q": "1kg"
+                        },
+                        {
+                                "n": "Vin rouge",
+                                "q": "75cl"
+                        },
+                        {
+                                "n": "Carottes",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Oignons",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Lardons",
+                                "q": "200g"
+                        }
+                ],
+                "rec": [
+                        "Faire dorer la viande.",
+                        "Ajouter légumes et lardons.",
+                        "Mouiller au vin rouge.",
+                        "Mijoter 2h à feu doux.",
+                        "Servir avec pâtes."
+                ]
+        },
+        {
+                "id": 10,
+                "nom": "Escalope Milanaise",
+                "cat": "Viandes",
+                "temps": "25min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Escalopes veau",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Chapelure",
+                                "q": "150g"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Parmesan",
+                                "q": "50g"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "2"
+                        }
+                ],
+                "rec": [
+                        "Aplatir les escalopes.",
+                        "Paner avec œuf puis chapelure-parmesan.",
+                        "Faire frire 3min par côté.",
+                        "Servir avec citron.",
+                        "Accompagner de salade."
+                ]
+        },
+        {
+                "id": 11,
+                "nom": "Côtes Agneau Grillées",
+                "cat": "Viandes",
+                "temps": "20min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Côtes d'agneau",
+                                "q": "8"
+                        },
+                        {
+                                "n": "Romarin",
+                                "q": "3 branches"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "4 gousses"
+                        },
+                        {
+                                "n": "Huile olive",
+                                "q": "4 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Mariner agneau 1h.",
+                        "Préchauffer grill.",
+                        "Griller 3-4min par côté.",
+                        "Laisser reposer 5min.",
+                        "Servir avec légumes."
+                ]
+        },
+        {
+                "id": 12,
+                "nom": "Blanquette de Veau",
+                "cat": "Viandes",
+                "temps": "2h",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Veau",
+                                "q": "1kg"
+                        },
+                        {
+                                "n": "Carottes",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Champignons",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Crème",
+                                "q": "20cl"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        }
+                ],
+                "rec": [
+                        "Cuire veau dans bouillon 1h30.",
+                        "Ajouter carottes et champignons.",
+                        "Lier sauce avec crème.",
+                        "Ajouter jus de citron.",
+                        "Servir avec riz."
+                ]
+        },
+        {
+                "id": 13,
+                "nom": "Saumon Grillé",
+                "cat": "Poissons",
+                "temps": "20min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Filets saumon",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Aneth",
+                                "q": "1 bouquet"
+                        },
+                        {
+                                "n": "Beurre",
+                                "q": "50g"
+                        }
+                ],
+                "rec": [
+                        "Cuire saumon 4min côté peau.",
+                        "Retourner 3min.",
+                        "Ajouter beurre citronné.",
+                        "Parsemer d'aneth.",
+                        "Servir avec légumes."
+                ]
+        },
+        {
+                "id": 14,
+                "nom": "Cabillaud au Four",
+                "cat": "Poissons",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Filets cabillaud",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Olives",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Basilic",
+                                "q": "1 bouquet"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "3 gousses"
+                        }
+                ],
+                "rec": [
+                        "Disposer poisson dans plat.",
+                        "Ajouter tomates, olives, ail.",
+                        "Arroser d'huile d'olive.",
+                        "Four 180°C 25min.",
+                        "Parsemer de basilic."
+                ]
+        },
+        {
+                "id": 15,
+                "nom": "Sole Meunière",
+                "cat": "Poissons",
+                "temps": "15min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Soles",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Farine",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Beurre",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Persil",
+                                "q": "1 bouquet"
+                        }
+                ],
+                "rec": [
+                        "Fariner les soles.",
+                        "Cuire au beurre 3min par côté.",
+                        "Faire mousser le beurre.",
+                        "Ajouter jus de citron.",
+                        "Parsemer de persil."
+                ]
+        },
+        {
+                "id": 16,
+                "nom": "Dorade Sauce Vierge",
+                "cat": "Poissons",
+                "temps": "25min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Filets dorade",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Basilic",
+                                "q": "1 bouquet"
+                        },
+                        {
+                                "n": "Huile olive",
+                                "q": "10cl"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        }
+                ],
+                "rec": [
+                        "Griller les filets.",
+                        "Concasser tomates avec basilic.",
+                        "Mélanger avec huile et citron.",
+                        "Verser sauce sur poisson.",
+                        "Servir tiède."
+                ]
+        },
+        {
+                "id": 17,
+                "nom": "Curry de Légumes",
+                "cat": "Végétarien",
+                "temps": "40min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Lait coco",
+                                "q": "40cl"
+                        },
+                        {
+                                "n": "Curry",
+                                "q": "3 c.à.s"
+                        },
+                        {
+                                "n": "Patates douces",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Pois chiches",
+                                "q": "1 boîte"
+                        }
+                ],
+                "rec": [
+                        "Revenir curry dans huile.",
+                        "Ajouter patates douces.",
+                        "Ajouter lait coco et mijoter 20min.",
+                        "Ajouter pois chiches.",
+                        "Servir avec riz."
+                ]
+        },
+        {
+                "id": 18,
+                "nom": "Ratatouille",
+                "cat": "Végétarien",
+                "temps": "1h",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Aubergines",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Courgettes",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Poivrons",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "6"
+                        }
+                ],
+                "rec": [
+                        "Couper légumes en dés.",
+                        "Revenir un par un.",
+                        "Ajouter tomates et herbes.",
+                        "Mijoter 45min.",
+                        "Servir chaud ou froid."
+                ]
+        },
+        {
+                "id": 19,
+                "nom": "Gratin Dauphinois",
+                "cat": "Végétarien",
+                "temps": "1h15",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pommes de terre",
+                                "q": "1.5kg"
+                        },
+                        {
+                                "n": "Crème",
+                                "q": "50cl"
+                        },
+                        {
+                                "n": "Lait",
+                                "q": "25cl"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "2 gousses"
+                        },
+                        {
+                                "n": "Gruyère",
+                                "q": "100g"
+                        }
+                ],
+                "rec": [
+                        "Trancher pommes de terre.",
+                        "Frotter plat avec ail.",
+                        "Alterner couches crème.",
+                        "Parsemer de fromage.",
+                        "Four 180°C 1h."
+                ]
+        },
+        {
+                "id": 20,
+                "nom": "Buddha Bowl",
+                "cat": "Végétarien",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Quinoa",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Pois chiches",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Avocat",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Chou rouge",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Graines",
+                                "q": "50g"
+                        }
+                ],
+                "rec": [
+                        "Cuire le quinoa.",
+                        "Rôtir pois chiches.",
+                        "Émincer chou rouge.",
+                        "Disposer en cercle.",
+                        "Ajouter sauce tahini."
+                ]
+        },
+        {
+                "id": 21,
+                "nom": "Couscous Végétarien",
+                "cat": "Végétarien",
+                "temps": "50min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Semoule",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Courgettes",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Carottes",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Pois chiches",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Épices",
+                                "q": "3 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Faire revenir légumes avec épices.",
+                        "Ajouter pois chiches et bouillon.",
+                        "Mijoter 30min.",
+                        "Préparer semoule.",
+                        "Servir ensemble."
+                ]
+        },
+        {
+                "id": 22,
+                "nom": "Soupe à l'Oignon",
+                "cat": "Soupes",
+                "temps": "1h",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Oignons",
+                                "q": "1kg"
+                        },
+                        {
+                                "n": "Bouillon",
+                                "q": "1.5L"
+                        },
+                        {
+                                "n": "Pain",
+                                "q": "4 tranches"
+                        },
+                        {
+                                "n": "Gruyère",
+                                "q": "150g"
+                        }
+                ],
+                "rec": [
+                        "Caraméliser oignons 30min.",
+                        "Ajouter bouillon.",
+                        "Mijoter 20min.",
+                        "Gratiner avec pain et fromage.",
+                        "Servir très chaud."
+                ]
+        },
+        {
+                "id": 23,
+                "nom": "Velouté de Potiron",
+                "cat": "Soupes",
+                "temps": "40min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Potiron",
+                                "q": "1kg"
+                        },
+                        {
+                                "n": "Pommes de terre",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Bouillon",
+                                "q": "1L"
+                        },
+                        {
+                                "n": "Crème",
+                                "q": "15cl"
+                        },
+                        {
+                                "n": "Muscade",
+                                "q": "1 pincée"
+                        }
+                ],
+                "rec": [
+                        "Couper légumes.",
+                        "Cuire dans bouillon 30min.",
+                        "Mixer finement.",
+                        "Ajouter crème et muscade.",
+                        "Servir avec croûtons."
+                ]
+        },
+        {
+                "id": 24,
+                "nom": "Minestrone",
+                "cat": "Soupes",
+                "temps": "45min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Haricots blancs",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Légumes variés",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Pâtes courtes",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Parmesan",
+                                "q": "80g"
+                        }
+                ],
+                "rec": [
+                        "Faire revenir légumes.",
+                        "Ajouter tomates et haricots.",
+                        "Mijoter 30min.",
+                        "Ajouter pâtes 10min avant.",
+                        "Servir avec parmesan."
+                ]
+        },
+        {
+                "id": 25,
+                "nom": "Soupe Miso",
+                "cat": "Soupes",
+                "temps": "15min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Miso",
+                                "q": "4 c.à.s"
+                        },
+                        {
+                                "n": "Tofu",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Algues wakame",
+                                "q": "10g"
+                        },
+                        {
+                                "n": "Champignons",
+                                "q": "150g"
+                        },
+                        {
+                                "n": "Oignons verts",
+                                "q": "4"
+                        }
+                ],
+                "rec": [
+                        "Porter eau à frémissement.",
+                        "Délayer miso.",
+                        "Ajouter tofu en dés.",
+                        "Ajouter algues et champignons.",
+                        "Parsemer d'oignons."
+                ]
+        },
+        {
+                "id": 26,
+                "nom": "Salade César",
+                "cat": "Salades",
+                "temps": "20min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Laitue romaine",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Poulet",
+                                "q": "2 blancs"
+                        },
+                        {
+                                "n": "Croûtons",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Parmesan",
+                                "q": "80g"
+                        }
+                ],
+                "rec": [
+                        "Griller le poulet.",
+                        "Mélanger salade et sauce.",
+                        "Ajouter croûtons et parmesan.",
+                        "Servir frais."
+                ]
+        },
+        {
+                "id": 27,
+                "nom": "Salade Niçoise",
+                "cat": "Salades",
+                "temps": "25min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Thon",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Haricots verts",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Olives",
+                                "q": "100g"
+                        }
+                ],
+                "rec": [
+                        "Cuire œufs durs et haricots.",
+                        "Couper tomates.",
+                        "Disposer tous ingrédients.",
+                        "Ajouter thon émietté.",
+                        "Assaisonner vinaigrette."
+                ]
+        },
+        {
+                "id": 28,
+                "nom": "Taboulé",
+                "cat": "Salades",
+                "temps": "30min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Semoule fine",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "5"
+                        },
+                        {
+                                "n": "Concombre",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Menthe",
+                                "q": "1 bouquet"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "3"
+                        }
+                ],
+                "rec": [
+                        "Hydrater semoule.",
+                        "Concasser tomates et concombre.",
+                        "Hacher menthe.",
+                        "Mélanger tous ingrédients.",
+                        "Assaisonner citron."
+                ]
+        },
+        {
+                "id": 29,
+                "nom": "Quiche Lorraine",
+                "cat": "Tartes",
+                "temps": "55min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pâte brisée",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Lardons",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Crème",
+                                "q": "200ml"
+                        },
+                        {
+                                "n": "Gruyère",
+                                "q": "100g"
+                        }
+                ],
+                "rec": [
+                        "Étaler pâte.",
+                        "Disposer lardons.",
+                        "Verser mélange œufs-crème.",
+                        "Ajouter fromage.",
+                        "Four 180°C 40min."
+                ]
+        },
+        {
+                "id": 30,
+                "nom": "Tarte aux Poireaux",
+                "cat": "Tartes",
+                "temps": "50min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pâte brisée",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Poireaux",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Crème",
+                                "q": "20cl"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Fromage",
+                                "q": "100g"
+                        }
+                ],
+                "rec": [
+                        "Faire fondre poireaux.",
+                        "Disposer sur pâte.",
+                        "Verser mélange œufs-crème.",
+                        "Parsemer de fromage.",
+                        "Four 180°C 35min."
+                ]
+        },
+        {
+                "id": 31,
+                "nom": "Tarte Tomates Mozza",
+                "cat": "Tartes",
+                "temps": "45min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pâte feuilletée",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "6"
+                        },
+                        {
+                                "n": "Mozzarella",
+                                "q": "250g"
+                        },
+                        {
+                                "n": "Basilic",
+                                "q": "1 bouquet"
+                        },
+                        {
+                                "n": "Moutarde",
+                                "q": "2 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Étaler pâte.",
+                        "Badigeonner de moutarde.",
+                        "Disposer tomates.",
+                        "Ajouter mozzarella.",
+                        "Four 180°C 35min."
+                ]
+        },
+        {
+                "id": 32,
+                "nom": "Tiramisu",
+                "cat": "Desserts",
+                "temps": "4h",
+                "p": 8,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Mascarpone",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Sucre",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Biscuits",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Café",
+                                "q": "30cl"
+                        }
+                ],
+                "rec": [
+                        "Battre jaunes et sucre.",
+                        "Ajouter mascarpone.",
+                        "Monter blancs en neige.",
+                        "Tremper biscuits.",
+                        "Alterner couches et réfrigérer 4h."
+                ]
+        },
+        {
+                "id": 33,
+                "nom": "Tarte aux Pommes",
+                "cat": "Desserts",
+                "temps": "50min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pâte sablée",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Pommes",
+                                "q": "6"
+                        },
+                        {
+                                "n": "Sucre",
+                                "q": "80g"
+                        },
+                        {
+                                "n": "Cannelle",
+                                "q": "1 c.à.c"
+                        }
+                ],
+                "rec": [
+                        "Étaler pâte.",
+                        "Disposer pommes en rosace.",
+                        "Saupoudrer sucre et cannelle.",
+                        "Four 180°C 40min.",
+                        "Servir tiède."
+                ]
+        },
+        {
+                "id": 34,
+                "nom": "Fondant Chocolat",
+                "cat": "Desserts",
+                "temps": "30min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Chocolat noir",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Beurre",
+                                "q": "150g"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Sucre",
+                                "q": "150g"
+                        },
+                        {
+                                "n": "Farine",
+                                "q": "50g"
+                        }
+                ],
+                "rec": [
+                        "Fondre chocolat et beurre.",
+                        "Battre œufs et sucre.",
+                        "Mélanger le tout.",
+                        "Ajouter farine.",
+                        "Four 180°C 15-20min."
+                ]
+        },
+        {
+                "id": 35,
+                "nom": "Crème Brûlée",
+                "cat": "Desserts",
+                "temps": "4h",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Crème liquide",
+                                "q": "50cl"
+                        },
+                        {
+                                "n": "Jaunes d'œufs",
+                                "q": "6"
+                        },
+                        {
+                                "n": "Sucre",
+                                "q": "100g"
+                        },
+                        {
+                                "n": "Vanille",
+                                "q": "1 gousse"
+                        }
+                ],
+                "rec": [
+                        "Infuser vanille dans crème.",
+                        "Mélanger jaunes et sucre.",
+                        "Incorporer crème.",
+                        "Cuire au bain-marie 160°C 40min.",
+                        "Réfrigérer puis caraméliser."
+                ]
+        },
+        {
+                "id": 36,
+                "nom": "Mousse au Chocolat",
+                "cat": "Desserts",
+                "temps": "3h",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Chocolat noir",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Œufs",
+                                "q": "6"
+                        },
+                        {
+                                "n": "Sucre",
+                                "q": "50g"
+                        }
+                ],
+                "rec": [
+                        "Fondre chocolat.",
+                        "Séparer blancs et jaunes.",
+                        "Mélanger jaunes au chocolat.",
+                        "Monter blancs en neige.",
+                        "Incorporer et réfrigérer 2h."
+                ]
+        },
+        {
+                "id": 37,
+                "nom": "Poulet Vapeur Légumes",
+                "cat": "Diabétique",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Blancs de poulet",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Brocolis",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Haricots verts",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Herbes",
+                                "q": "2 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Cuire poulet vapeur 20min.",
+                        "Cuire légumes vapeur 15min.",
+                        "Assaisonner citron et herbes.",
+                        "Servir avec filet d'huile.",
+                        "Sans sauces grasses."
+                ]
+        },
+        {
+                "id": 38,
+                "nom": "Saumon aux Épinards",
+                "cat": "Diabétique",
+                "temps": "25min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Filets saumon",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Épinards frais",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "2 gousses"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        }
+                ],
+                "rec": [
+                        "Cuire saumon au four 180°C 15min.",
+                        "Faire tomber épinards avec ail.",
+                        "Servir saumon sur épinards.",
+                        "Arroser de citron.",
+                        "Sans matières grasses."
+                ]
+        },
+        {
+                "id": 39,
+                "nom": "Salade de Lentilles",
+                "cat": "Diabétique",
+                "temps": "35min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Lentilles vertes",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Concombre",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Oignon rouge",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Persil",
+                                "q": "1 bouquet"
+                        }
+                ],
+                "rec": [
+                        "Cuire lentilles 25min.",
+                        "Couper légumes en dés.",
+                        "Mélanger lentilles refroidies.",
+                        "Vinaigrette légère.",
+                        "Riche en fibres IG bas."
+                ]
+        },
+        {
+                "id": 40,
+                "nom": "Poisson en Papillote",
+                "cat": "Diabétique",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Filets cabillaud",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Courgettes",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Tomates cerises",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Basilic",
+                                "q": "1 bouquet"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        }
+                ],
+                "rec": [
+                        "Couper légumes.",
+                        "Disposer en papillote.",
+                        "Ajouter herbes et citron.",
+                        "Four 180°C 20min.",
+                        "Sans matières grasses."
+                ]
+        },
+        {
+                "id": 41,
+                "nom": "Soupe Légumes Maison",
+                "cat": "Diabétique",
+                "temps": "40min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Carottes",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Poireaux",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Céleri",
+                                "q": "2 branches"
+                        },
+                        {
+                                "n": "Courgettes",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Bouillon",
+                                "q": "1.5L"
+                        }
+                ],
+                "rec": [
+                        "Couper tous légumes.",
+                        "Faire revenir sans MG.",
+                        "Ajouter bouillon 30min.",
+                        "Mixer ou laisser morceaux.",
+                        "Sans pommes de terre."
+                ]
+        },
+        {
+                "id": 42,
+                "nom": "Omelette Champignons",
+                "cat": "Diabétique",
+                "temps": "15min",
+                "p": 2,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Œufs",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Champignons",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Oignon",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Persil",
+                                "q": "1 bouquet"
+                        }
+                ],
+                "rec": [
+                        "Revenir champignons et oignon.",
+                        "Battre les œufs.",
+                        "Verser sur champignons.",
+                        "Cuire à feu doux.",
+                        "Riche protéines 0 glucides."
+                ]
+        },
+        {
+                "id": 43,
+                "nom": "Dinde Haricots Verts",
+                "cat": "Diabétique",
+                "temps": "35min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Escalopes dinde",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Haricots verts",
+                                "q": "600g"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Oignon",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Herbes Provence",
+                                "q": "1 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Cuire haricots vapeur.",
+                        "Griller escalopes sans MG.",
+                        "Sauce tomate légère.",
+                        "Servir ensemble.",
+                        "Repas équilibré léger."
+                ]
+        },
+        {
+                "id": 44,
+                "nom": "Salade Quinoa Légumes",
+                "cat": "Diabétique",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Quinoa",
+                                "q": "250g"
+                        },
+                        {
+                                "n": "Poivrons",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Concombre",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Tomates cerises",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Menthe",
+                                "q": "1 bouquet"
+                        }
+                ],
+                "rec": [
+                        "Cuire quinoa.",
+                        "Couper légumes en dés.",
+                        "Mélanger quinoa refroidi.",
+                        "Assaisonner citron.",
+                        "IG bas riche protéines."
+                ]
+        },
+        {
+                "id": 45,
+                "nom": "Ratatouille Légère",
+                "cat": "Diabétique",
+                "temps": "45min",
+                "p": 6,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Aubergines",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Courgettes",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Poivrons",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "5"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "3 gousses"
+                        }
+                ],
+                "rec": [
+                        "Couper légumes.",
+                        "Cuire séparément sans huile.",
+                        "Mélanger tous légumes.",
+                        "Ajouter tomates et ail.",
+                        "Mijoter 30min 100% légumes."
+                ]
+        },
+        {
+                "id": 46,
+                "nom": "Cabillaud Légumes Grillés",
+                "cat": "Diabétique",
+                "temps": "35min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Filets cabillaud",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Courgettes",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Aubergine",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Poivrons",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Thym",
+                                "q": "2 branches"
+                        }
+                ],
+                "rec": [
+                        "Trancher légumes finement.",
+                        "Griller légumes au four.",
+                        "Cuire cabillaud 180°C 15min.",
+                        "Servir poisson sur légumes.",
+                        "Minimal en MG."
+                ]
+        },
+        {
+                "id": 47,
+                "nom": "Curry Poulet Léger",
+                "cat": "Diabétique",
+                "temps": "40min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Blancs poulet",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Curry",
+                                "q": "2 c.à.s"
+                        },
+                        {
+                                "n": "Lait coco light",
+                                "q": "30cl"
+                        },
+                        {
+                                "n": "Brocolis",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Oignon",
+                                "q": "1"
+                        }
+                ],
+                "rec": [
+                        "Couper poulet.",
+                        "Faire revenir avec curry.",
+                        "Ajouter lait coco allégé.",
+                        "Ajouter brocolis.",
+                        "Mijoter 25min sans riz."
+                ]
+        },
+        {
+                "id": 48,
+                "nom": "Courgettes Farcies",
+                "cat": "Diabétique",
+                "temps": "50min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Courgettes",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Viande hachée 5%",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Tomates",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Oignon",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Herbes",
+                                "q": "2 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Évider courgettes.",
+                        "Préparer farce viande-tomates.",
+                        "Farcir courgettes.",
+                        "Four 180°C 35min.",
+                        "Sans fromage ajouté."
+                ]
+        },
+        {
+                "id": 49,
+                "nom": "Salade Grecque Light",
+                "cat": "Diabétique",
+                "temps": "15min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Tomates",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Concombre",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Poivron",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Olives",
+                                "q": "50g"
+                        },
+                        {
+                                "n": "Feta allégée",
+                                "q": "100g"
+                        }
+                ],
+                "rec": [
+                        "Couper légumes en dés.",
+                        "Ajouter olives et feta.",
+                        "Assaisonner huile citron.",
+                        "Ajouter origan.",
+                        "Frais peu calorique."
+                ]
+        },
+        {
+                "id": 50,
+                "nom": "Poulet Grillé Épicé",
+                "cat": "Diabétique",
+                "temps": "25min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Blancs poulet",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Paprika",
+                                "q": "1 c.à.s"
+                        },
+                        {
+                                "n": "Cumin",
+                                "q": "1 c.à.c"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Salade verte",
+                                "q": "400g"
+                        }
+                ],
+                "rec": [
+                        "Mariner poulet épices citron.",
+                        "Griller sans MG.",
+                        "Servir avec salade.",
+                        "Vinaigre balsamique.",
+                        "Protéines pures 0 glucides."
+                ]
+        },
+        {
+                "id": 51,
+                "nom": "Velouté Brocolis Sans Crème",
+                "cat": "Diabétique",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Brocolis",
+                                "q": "800g"
+                        },
+                        {
+                                "n": "Bouillon",
+                                "q": "1L"
+                        },
+                        {
+                                "n": "Oignon",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "2 gousses"
+                        }
+                ],
+                "rec": [
+                        "Revenir oignon et ail.",
+                        "Ajouter brocolis et bouillon.",
+                        "Cuire 20min.",
+                        "Mixer finement.",
+                        "Sans crème onctueux naturel."
+                ]
+        },
+        {
+                "id": 52,
+                "nom": "Pavé Saumon Asperges",
+                "cat": "Diabétique",
+                "temps": "25min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Pavés saumon",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Asperges vertes",
+                                "q": "500g"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Aneth",
+                                "q": "1 bouquet"
+                        }
+                ],
+                "rec": [
+                        "Cuire asperges vapeur 10min.",
+                        "Griller saumon 4min côté.",
+                        "Arroser de citron.",
+                        "Parsemer d'aneth.",
+                        "Oméga-3 légumes verts."
+                ]
+        },
+        {
+                "id": 53,
+                "nom": "Tomates Farcies Légères",
+                "cat": "Diabétique",
+                "temps": "1h",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Grosses tomates",
+                                "q": "8"
+                        },
+                        {
+                                "n": "Viande hachée 5%",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Oignon",
+                                "q": "1"
+                        },
+                        {
+                                "n": "Persil",
+                                "q": "1 bouquet"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "2 gousses"
+                        }
+                ],
+                "rec": [
+                        "Évider tomates.",
+                        "Préparer farce viande-herbes.",
+                        "Farcir tomates.",
+                        "Four 180°C 45min.",
+                        "Sans riz dans farce."
+                ]
+        },
+        {
+                "id": 54,
+                "nom": "Poulet Tandoori Sans Yaourt",
+                "cat": "Diabétique",
+                "temps": "2h30",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Cuisses poulet",
+                                "q": "8"
+                        },
+                        {
+                                "n": "Épices tandoori",
+                                "q": "3 c.à.s"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Ail",
+                                "q": "4 gousses"
+                        }
+                ],
+                "rec": [
+                        "Mariner poulet 2h épices citron.",
+                        "Four 200°C 40min.",
+                        "Servir avec légumes verts.",
+                        "Sans yaourt ni MG.",
+                        "Savoureux et sain."
+                ]
+        },
+        {
+                "id": 55,
+                "nom": "Wok Légumes Tofu",
+                "cat": "Diabétique",
+                "temps": "20min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Tofu ferme",
+                                "q": "400g"
+                        },
+                        {
+                                "n": "Brocolis",
+                                "q": "300g"
+                        },
+                        {
+                                "n": "Poivrons",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Champignons",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Sauce soja",
+                                "q": "3 c.à.s"
+                        }
+                ],
+                "rec": [
+                        "Couper tofu et légumes.",
+                        "Sauter au wok sans huile.",
+                        "Ajouter sauce soja.",
+                        "Cuire 10min feu vif.",
+                        "Protéines végétales IG bas."
+                ]
+        },
+        {
+                "id": 56,
+                "nom": "Lieu Noir Petits Légumes",
+                "cat": "Diabétique",
+                "temps": "30min",
+                "p": 4,
+                "perso": false,
+                "ing": [
+                        {
+                                "n": "Filets lieu noir",
+                                "q": "4"
+                        },
+                        {
+                                "n": "Carottes",
+                                "q": "3"
+                        },
+                        {
+                                "n": "Navets",
+                                "q": "2"
+                        },
+                        {
+                                "n": "Haricots verts",
+                                "q": "200g"
+                        },
+                        {
+                                "n": "Citron",
+                                "q": "1"
+                        }
+                ],
+                "rec": [
+                        "Cuire légumes vapeur.",
+                        "Poêler poisson 3min côté.",
+                        "Servir ensemble.",
+                        "Arroser jus de citron.",
+                        "Repas complet léger."
+                ]
+        }
+];
+
+        const jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+        const categories = ['Tous', 'Pâtes', 'Viandes', 'Poissons', 'Végétarien', 'Soupes', 'Salades', 'Tartes', 'Desserts', 'Diabétique', 'Mes Recettes'];
+        
+        let recettesPerso = [];
+        let recettesCommunaute = [];
+        let planning = {};
+        let notations = {};
+        let categorieActive = 'Tous';
+        let filtreCommunaute = 'toutes';
+        let recetteActive = null;
+        let prochainId = 1000;
+        let ingredientsCopies = new Set();
+        let ingredientsAjoutes = new Set();
+        let supermarcheChoisi = null;
+        let urlSupermarche = null;
+        let draggedRecetteId = null;
+
+        const supermarchesUrls = {
+            'auchan': 'https://www.auchan.fr/courses-drive',
+            'carrefour': 'https://www.carrefour.fr/drive',
+            'leclerc': 'https://www.leclercdrive.fr/',
+            'intermarche': 'https://www.drive-intermarche.com/'
+        };
+
+        function init() {
+            chargerDonnees();
+            chargerRecettesCommunaute();
+            afficherFiltres();
+            afficherRecettes();
+            afficherPlanning();
+            mettreAJourBadgeCourses();
+            
+            if (useMockData) {
+                document.getElementById('mode-demo-banner').style.display = 'block';
+            }
+
+            document.getElementById('partager-recette').addEventListener('change', function() {
+                document.getElementById('auteur-group').style.display = this.checked ? 'block' : 'none';
+            });
+        }
+
+        function chargerDonnees() {
+            const savedRecettes = localStorage.getItem('recettesPerso');
+            const savedPlanning = localStorage.getItem('planning');
+            const savedNotations = localStorage.getItem('notations');
+            
+            if (savedRecettes) {
+                recettesPerso = JSON.parse(savedRecettes);
+                prochainId = Math.max(...recettesPerso.map(r => r.id), 1000) + 1;
+            }
+            if (savedPlanning) planning = JSON.parse(savedPlanning);
+            if (savedNotations) notations = JSON.parse(savedNotations);
+        }
+
+        function chargerRecettesCommunaute() {
+            if (useMockData) {
+                recettesCommunaute = [
+                    {
+                        id: 'comm1',
+                        nom: 'Pizza Margherita Maison',
+                        auteur: 'PizzaLover',
+                        cat: 'Tartes',
+                        temps: '45min',
+                        p: 4,
+                        ing: [{n: 'Pâte à pizza', q: '1'},{n: 'Sauce tomate', q: '200ml'},{n: 'Mozzarella', q: '250g'},{n: 'Basilic', q: '1 bouquet'}],
+                        rec: ['Étaler la pâte','Étaler la sauce','Ajouter mozzarella','Four 220°C 15min','Ajouter basilic'],
+                        dateCreation: Date.now() - 86400000,
+                        notesMoyenne: 4.5,
+                        nombreNotes: 12,
+                        nombreVues: 145
+                    }
+                ];
+                afficherRecettesCommunaute();
+                afficherStatsCommunaute();
+            } else {
+                database.ref('recettes').on('value', (snapshot) => {
+                    recettesCommunaute = [];
+                    snapshot.forEach((child) => {
+                        recettesCommunaute.push({id: child.key, ...child.val()});
+                    });
+                    afficherRecettesCommunaute();
+                    afficherStatsCommunaute();
+                    console.log('✅ Recettes chargées:', recettesCommunaute.length);
+                });
+            }
+        }
+
+        function getToutesRecettes() {
+            return [...recettesPredefinies, ...recettesPerso];
+        }
+
+        function afficherFiltres() {
+            const html = categories.map(cat => {
+                const active = cat === categorieActive ? 'active' : '';
+                return `<button class="filter-btn ${active}" onclick="changerCategorie('${cat}')">${cat}</button>`;
+            }).join('');
+            document.getElementById('filters').innerHTML = html;
+        }
+
+        function changerCategorie(cat) {
+            categorieActive = cat;
+            afficherFiltres();
+            afficherRecettes();
+        }
+
+        function filtrerCommunaute(filtre) {
+            filtreCommunaute = filtre;
+            document.querySelectorAll('.community-filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            afficherRecettesCommunaute();
+        }
+
+        function afficherRecettes() {
+            const listDiv = document.getElementById('recette-list');
+            let recettes = getToutesRecettes();
+            
+            if (categorieActive === 'Mes Recettes') {
+                recettes = recettes.filter(r => r.perso);
+            } else if (categorieActive !== 'Tous') {
+                recettes = recettes.filter(r => r.cat === categorieActive);
+            }
+            
+            if (recettes.length === 0) {
+                listDiv.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🍽️</div><h3>Aucune recette</h3><p>Créez vos propres recettes !</p></div>';
+                return;
+            }
+            
+            listDiv.innerHTML = recettes.map(r => {
+                const note = notations[r.id] || 0;
+                const noteAffichee = note > 0 ? note + '/5' : 'Non noté';
+                const etoiles = [1,2,3,4,5].map(etoile => {
+                    const classe = etoile <= note ? 'filled' : 'empty';
+                    return `<span class="star ${classe}" onclick="noterRecette(${r.id}, ${etoile})">★</span>`;
+                }).join('');
+                
+                return `
+                <div class="recette-item ${r.perso ? 'perso' : ''}" 
+                     draggable="true" 
+                     data-recette-id="${r.id}"
+                     ondragstart="dragStart(event)"
+                     ondragend="dragEnd(event)"
+                     onclick="ouvrirModal(${r.id}, 'locale')">
+                    ${r.perso ? '<button class="delete-mini-btn" onclick="event.stopPropagation(); supprimerRecette(' + r.id + ')">×</button>' : ''}
+                    <span class="badge ${r.perso ? 'perso' : ''}">${r.perso ? 'MA RECETTE' : r.cat}</span>
+                    <h3>${r.nom}</h3>
+                    <div style="display: flex; gap: 15px; color: #666; font-size: 0.95em;">
+                        <span>⏱️ ${r.temps || 'N/A'}</span>
+                        <span>👥 ${r.p} pers.</span>
+                    </div>
+                    <div class="rating" onclick="event.stopPropagation()">
+                        ${etoiles}
+                        <span class="rating-display">${noteAffichee}</span>
+                    </div>
+                    ${r.perso ? `<button class="share-btn" onclick="event.stopPropagation(); partagerRecette(${r.id})">🌍 Partager</button>` : ''}
+                </div>
+                `;
+            }).join('');
+        }
+
+        function afficherRecettesCommunaute() {
+            const liste = document.getElementById('recette-list-communaute');
+            
+            if (recettesCommunaute.length === 0) {
+                liste.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🌍</div><h3>Aucune recette</h3><p>Soyez le premier à partager !</p></div>';
+                return;
+            }
+
+            let recettesFiltrees = [...recettesCommunaute];
+            
+            switch(filtreCommunaute) {
+                case 'populaires':
+                    recettesFiltrees.sort((a, b) => (b.nombreVues || 0) - (a.nombreVues || 0));
+                    break;
+                case 'recentes':
+                    recettesFiltrees.sort((a, b) => (b.dateCreation || 0) - (a.dateCreation || 0));
+                    break;
+                case 'mieuxnotees':
+                    recettesFiltrees.sort((a, b) => (b.notesMoyenne || 0) - (a.notesMoyenne || 0));
+                    break;
+            }
+
+            liste.innerHTML = recettesFiltrees.map(r => {
+                const etoiles = [1,2,3,4,5].map(i => {
+                    const classe = i <= (r.notesMoyenne || 0) ? 'filled' : 'empty';
+                    return `<span class="star ${classe}">★</span>`;
+                }).join('');
+                
+                return `
+                <div class="recette-item" onclick="ouvrirModal('${r.id}', 'communaute')">
+                    <span class="badge">${r.cat}</span>
+                    <span class="community-badge">🌍 Communauté</span>
+                    ${r.nombreVues > 100 ? '<span class="trending-badge">🔥 Trending</span>' : ''}
+                    <h3>${r.nom}</h3>
+                    <div class="author-name">👤 Par : ${r.auteur}</div>
+                    <div style="color: #666; font-size: 0.9em; margin-top: 8px;">
+                        ⏱️ ${r.temps} • 👥 ${r.p} pers.
+                    </div>
+                    <div class="global-rating">
+                        ${etoiles}
+                        <span class="rating-count">(${r.nombreNotes || 0} notes)</span>
+                    </div>
+                    <div class="community-stats">
+                        <div class="stat-item">👁️ ${r.nombreVues || 0} vues</div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function afficherStatsCommunaute() {
+            const totalRecettes = recettesCommunaute.length;
+            const totalNotes = recettesCommunaute.reduce((sum, r) => sum + (r.nombreNotes || 0), 0);
+            const uniqueUsers = new Set(recettesCommunaute.map(r => r.auteur)).size;
+
+            document.getElementById('stat-total').textContent = totalRecettes;
+            document.getElementById('stat-notes').textContent = totalNotes;
+            document.getElementById('stat-users').textContent = uniqueUsers;
+        }
+
+        function afficherPlanning() {
+            const html = jours.map(jour => {
+                const midi = planning[jour] && planning[jour].midi;
+                const soir = planning[jour] && planning[jour].soir;
+                
+                return `
+                    <div class="jour-item">
+                        <div class="jour-header"><h3>${jour}</h3></div>
+                        <div class="repas-container">
+                            <div class="repas-slot midi" 
+                                 data-jour="${jour}" 
+                                 data-moment="midi"
+                                 ondragover="dragOver(event)"
+                                 ondragleave="dragLeave(event)"
+                                 ondrop="drop(event)">
+                                <div class="repas-label">🌞 Midi</div>
+                                <div class="repas-content ${!midi ? 'empty' : ''}">
+                                    ${midi ? `
+                                        <div class="plat-info">${midi.nom}</div>
+                                        <button class="delete-btn" onclick="retirerRepas('${jour}', 'midi')">Retirer</button>
+                                    ` : '<span style="font-size: 0.85em; color: #999;">Glissez une recette</span>'}
+                                </div>
+                            </div>
+                            <div class="repas-slot soir" 
+                                 data-jour="${jour}" 
+                                 data-moment="soir"
+                                 ondragover="dragOver(event)"
+                                 ondragleave="dragLeave(event)"
+                                 ondrop="drop(event)">
+                                <div class="repas-label">🌙 Soir</div>
+                                <div class="repas-content ${!soir ? 'empty' : ''}">
+                                    ${soir ? `
+                                        <div class="plat-info">${soir.nom}</div>
+                                        <button class="delete-btn" onclick="retirerRepas('${jour}', 'soir')">Retirer</button>
+                                    ` : '<span style="font-size: 0.85em; color: #999;">Glissez une recette</span>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('planning-complet').innerHTML = html;
+        }
+
+        function viderPlanning() {
+            if (confirm('Vider tout le planning ?')) {
+                planning = {};
+                localStorage.setItem('planning', JSON.stringify(planning));
+                afficherPlanning();
+                afficherNotification('🗑️ Planning vidé !');
+            }
+        }
+
+        function dragStart(e) {
+            draggedRecetteId = e.target.dataset.recetteId;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function dragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        function dragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('dragover');
+        }
+
+        function dragLeave(e) {
+            e.currentTarget.classList.remove('dragover');
+        }
+
+        function drop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+            
+            const jour = e.currentTarget.dataset.jour;
+            const moment = e.currentTarget.dataset.moment;
+            
+            const recette = getToutesRecettes().find(r => r.id == draggedRecetteId);
+            if (!recette) return;
+            
+            if (!planning[jour]) planning[jour] = {};
+            planning[jour][moment] = recette;
+            
+            localStorage.setItem('planning', JSON.stringify(planning));
+            afficherPlanning();
+            afficherNotification(`✅ ${recette.nom} ajouté !`);
+        }
+
+        function retirerRepas(jour, moment) {
+            if (planning[jour]) {
+                delete planning[jour][moment];
+                if (Object.keys(planning[jour]).length === 0) delete planning[jour];
+            }
+            localStorage.setItem('planning', JSON.stringify(planning));
+            afficherPlanning();
+        }
+
+        function genererCourses() {
+            const ingredientsMap = new Map();
+            
+            Object.values(planning).forEach(repasJour => {
+                Object.values(repasJour).forEach(recette => {
+                    recette.ing.forEach(ing => {
+                        const key = ing.n.toLowerCase();
+                        if (ingredientsMap.has(key)) {
+                            const existing = ingredientsMap.get(key);
+                            ingredientsMap.set(key, {
+                                nom: ing.n,
+                                quantite: existing.quantite + ', ' + ing.q
+                            });
+                        } else {
+                            ingredientsMap.set(key, { nom: ing.n, quantite: ing.q });
+                        }
+                    });
+                });
+            });
+            
+            const liste = document.getElementById('liste-courses');
+            if (ingredientsMap.size === 0) {
+                liste.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🛒</div><h3>Liste vide</h3><p>Ajoutez des recettes au planning !</p></div>';
+            } else {
+                liste.innerHTML = Array.from(ingredientsMap.values()).map(ing => {
+                    const estCopie = ingredientsCopies.has(ing.nom);
+                    const estAjoute = ingredientsAjoutes.has(ing.nom);
+                    return `
+                        <div class="ingredient-courses ${estCopie ? 'copie' : ''} ${estAjoute ? 'ajoute' : ''}">
+                            <div class="ingredient-info">
+                                <div class="ingredient-nom">${ing.nom}</div>
+                                <div class="ingredient-qte">${ing.quantite}</div>
+                            </div>
+                            ${estCopie ? '<span class="badge-etat badge-copie">✓ Copié</span>' : ''}
+                            ${estAjoute ? '<span class="badge-etat badge-panier">🛒 Au panier</span>' : ''}
+                        </div>
+                    `;
+                }).join('');
+                
+                changerVue('courses');
+                afficherNotification('✅ Liste générée !');
+            }
+        }
+
+        function viderCourses() {
+            if (confirm('Vider la liste ?')) {
+                document.getElementById('liste-courses').innerHTML = '<div class="empty-state"><div class="empty-state-icon">🛒</div><h3>Liste vide</h3></div>';
+                ingredientsCopies.clear();
+                ingredientsAjoutes.clear();
+                afficherNotification('🗑️ Liste vidée !');
+            }
+        }
+
+        function choisirSupermarche(nom) {
+            supermarcheChoisi = nom;
+            urlSupermarche = supermarchesUrls[nom];
+            
+            document.querySelectorAll('.supermarche-btn').forEach(btn => btn.classList.remove('selected'));
+            event.target.closest('.supermarche-btn').classList.add('selected');
+            
+            document.getElementById('actions-supermarche').style.display = 'block';
+            afficherNotification(`✅ ${nom} sélectionné !`);
+        }
+
+        function allerRecherche() {
+            if (!urlSupermarche) {
+                alert('Sélectionnez un supermarché !');
+                return;
+            }
+            window.open(urlSupermarche, '_blank');
+            afficherNotification('🔍 Ouverture...');
+        }
+
+        function copierListeCourses() {
+            const ingredientsTexte = Array.from(document.querySelectorAll('.ingredient-courses')).map(el => {
+                const nom = el.querySelector('.ingredient-nom').textContent;
+                const qte = el.querySelector('.ingredient-qte').textContent;
+                return `${nom} - ${qte}`;
+            }).join('\n');
+            
+            navigator.clipboard.writeText(ingredientsTexte).then(() => {
+                document.querySelectorAll('.ingredient-courses').forEach(el => {
+                    const nom = el.querySelector('.ingredient-nom').textContent;
+                    ingredientsCopies.add(nom);
+                    el.classList.add('copie');
+                });
+                afficherNotification('📋 Liste copiée !');
+            });
+        }
+
+        function mettreAJourBadgeCourses() {}
+
+        function ouvrirModal(id, type) {
+            let recette;
+            if (type === 'communaute') {
+                recette = recettesCommunaute.find(r => r.id === id);
+                
+                if (recette && !useMockData) {
+                    const nouvellesVues = (recette.nombreVues || 0) + 1;
+                    database.ref(`recettes/${id}/nombreVues`).set(nouvellesVues);
+                }
+            } else {
+                recette = getToutesRecettes().find(r => r.id == id);
+            }
+            
+            if (!recette) return;
+            
+            const modal = document.getElementById('modal-recette');
+            
+            document.getElementById('modal-nom').textContent = recette.nom;
+            document.getElementById('modal-temps').textContent = '⏱️ ' + (recette.temps || 'N/A');
+            document.getElementById('modal-portions').textContent = '👥 ' + recette.p + ' pers.';
+            document.getElementById('modal-categorie').textContent = '📂 ' + recette.cat;
+            
+            if (type === 'communaute' && recette.auteur) {
+                document.getElementById('modal-author').style.display = 'block';
+                document.getElementById('modal-author-name').textContent = recette.auteur;
+            } else {
+                document.getElementById('modal-author').style.display = 'none';
+            }
+            
+            document.getElementById('modal-ingredients').innerHTML = recette.ing.map(ing => `
+                <div class="ingredient-item">
+                    <div class="ingredient-info">
+                        <div class="ingredient-nom">${ing.n}</div>
+                        <div class="ingredient-qte">${ing.q}</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.getElementById('modal-etapes').innerHTML = recette.rec.map((etape, idx) => `
+                <div class="etape-item">
+                    <div class="etape-numero">${idx + 1}</div>
+                    <div class="etape-text">${etape}</div>
+                </div>
+            `).join('');
+
+            if (type === 'communaute') {
+                const etoiles = [1,2,3,4,5].map(i => 
+                    `<span class="star empty" style="font-size: 2em; cursor: pointer;" 
+                          onclick="noterRecetteCommunaute('${id}', ${i})">★</span>`
+                ).join('');
+                
+                document.getElementById('modal-community-actions').innerHTML = `
+                    <div style="border-top: 2px solid #FFD700; padding-top: 20px; margin-top: 20px;">
+                        <h3 style="color: #FF6B9D; margin-bottom: 15px;">⭐ Notez cette recette</h3>
+                        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
+                            ${etoiles}
+                        </div>
+                        <button class="share-btn" onclick="copierRecetteCommunaute('${id}')">
+                            📥 Copier dans mes recettes
+                        </button>
+                        <button class="report-btn" onclick="signalerRecette('${id}')">
+                            🚩 Signaler
+                        </button>
+                    </div>
+                `;
+            } else {
+                document.getElementById('modal-community-actions').innerHTML = '';
+            }
+
+            modal.classList.add('active');
+        }
+
+        function fermerModalRecette() {
+            document.getElementById('modal-recette').classList.remove('active');
+        }
+
+        function partagerRecette(id) {
+            const recette = recettesPerso.find(r => r.id == id);
+            if (!recette) return;
+
+            const auteur = prompt('Entrez votre pseudo :') || 'Anonyme';
+            
+            if (confirm(`Partager "${recette.nom}" ?`)) {
+                const recetteCommunaute = {
+                    nom: recette.nom,
+                    cat: recette.cat,
+                    temps: recette.temps,
+                    p: recette.p,
+                    ing: recette.ing,
+                    rec: recette.rec,
+                    auteur: auteur,
+                    dateCreation: Date.now(),
+                    notesMoyenne: 0,
+                    nombreNotes: 0,
+                    nombreVues: 0
+                };
+
+                if (useMockData) {
+                    recetteCommunaute.id = 'comm_' + Date.now();
+                    recettesCommunaute.push(recetteCommunaute);
+                    afficherRecettesCommunaute();
+                    afficherStatsCommunaute();
+                    afficherNotification('✅ Partagé (mode démo) !');
+                } else {
+                    database.ref('recettes').push(recetteCommunaute)
+                        .then(() => {
+                            afficherNotification('✅ Recette partagée !');
+                        })
+                        .catch((error) => {
+                            afficherNotification('❌ Erreur : ' + error.message);
+                        });
+                }
+            }
+        }
+
+        function copierRecetteCommunaute(id) {
+            const recette = recettesCommunaute.find(r => r.id === id);
+            if (!recette) return;
+
+            const nouvelleRecette = {
+                id: prochainId++,
+                nom: recette.nom,
+                cat: recette.cat,
+                temps: recette.temps,
+                p: recette.p,
+                ing: recette.ing,
+                rec: recette.rec,
+                perso: true
+            };
+
+            recettesPerso.push(nouvelleRecette);
+            localStorage.setItem('recettesPerso', JSON.stringify(recettesPerso));
+            afficherRecettes();
+            afficherNotification('✅ Recette copiée !');
+            fermerModalRecette();
+        }
+
+        function noterRecetteCommunaute(id, note) {
+            const recette = recettesCommunaute.find(r => r.id === id);
+            if (!recette) return;
+
+            const totalNotes = (recette.notesMoyenne || 0) * (recette.nombreNotes || 0);
+            const nouveauNombreNotes = (recette.nombreNotes || 0) + 1;
+            const nouvelleNotesMoyenne = (totalNotes + note) / nouveauNombreNotes;
+
+            if (useMockData) {
+                recette.nombreNotes = nouveauNombreNotes;
+                recette.notesMoyenne = nouvelleNotesMoyenne;
+                afficherRecettesCommunaute();
+                afficherStatsCommunaute();
+                afficherNotification(`✅ Note ${note}/5 (mode démo) !`);
+            } else {
+                database.ref(`recettes/${id}`).update({
+                    notesMoyenne: nouvelleNotesMoyenne,
+                    nombreNotes: nouveauNombreNotes
+                })
+                .then(() => {
+                    afficherNotification(`✅ Note ${note}/5 enregistrée !`);
+                })
+                .catch((error) => {
+                    afficherNotification('❌ Erreur notation');
+                });
+            }
+
+            fermerModalRecette();
+        }
+
+        function signalerRecette(id) {
+            const raison = prompt('Raison du signalement :');
+            if (raison) {
+                if (useMockData) {
+                    afficherNotification('✅ Signalé (mode démo). Merci !');
+                } else {
+                    database.ref('signalements').push({
+                        recetteId: id,
+                        raison: raison,
+                        date: Date.now()
+                    })
+                    .then(() => {
+                        afficherNotification('✅ Recette signalée. Merci !');
+                    })
+                    .catch(error => {
+                        afficherNotification('❌ Erreur signalement');
+                    });
+                }
+            }
+        }
+
+        function ouvrirModalNouvelleRecette() {
+            document.getElementById('modal-nouvelle-recette').classList.add('active');
+        }
+
+        function fermerModalNouvelleRecette() {
+            document.getElementById('modal-nouvelle-recette').classList.remove('active');
+            document.getElementById('form-nouvelle-recette').reset();
+            document.getElementById('ingredients-inputs').innerHTML = `
+                <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 12px; margin-bottom: 10px;">
+                    <input type="text" placeholder="Nom" class="ing-nom" required style="padding: 10px; border: 2px solid #FFD700; border-radius: 10px;">
+                    <input type="text" placeholder="Quantité" class="ing-qte" required style="padding: 10px; border: 2px solid #FFD700; border-radius: 10px;">
+                    <button type="button" onclick="this.parentElement.remove()" style="background: #FF1744; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer;">−</button>
+                </div>
+            `;
+            document.getElementById('etapes-list').innerHTML = `
+                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                    <div style="background: #FF6B9D; color: white; width: 35px; height: 35px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">1</div>
+                    <textarea rows="3" class="etape-text" required placeholder="Étape 1..." style="flex: 1; padding: 10px; border: 2px solid #FFD700; border-radius: 10px; font-family: inherit;"></textarea>
+                    <button type="button" onclick="this.parentElement.remove(); renumeroterEtapes()" style="background: #FF1744; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer; height: 35px;">−</button>
+                </div>
+            `;
+        }
+
+        function ajouterIngredient() {
+            const container = document.getElementById('ingredients-inputs');
+            const div = document.createElement('div');
+            div.style.cssText = 'display: grid; grid-template-columns: 2fr 1fr auto; gap: 12px; margin-bottom: 10px;';
+            div.innerHTML = `
+                <input type="text" placeholder="Nom" class="ing-nom" required style="padding: 10px; border: 2px solid #FFD700; border-radius: 10px;">
+                <input type="text" placeholder="Quantité" class="ing-qte" required style="padding: 10px; border: 2px solid #FFD700; border-radius: 10px;">
+                <button type="button" onclick="this.parentElement.remove()" style="background: #FF1744; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer;">−</button>
+            `;
+            container.appendChild(div);
+        }
+
+        function ajouterEtape() {
+            const container = document.getElementById('etapes-list');
+            const numero = container.children.length + 1;
+            const div = document.createElement('div');
+            div.style.cssText = 'display: flex; gap: 10px; margin-bottom: 10px;';
+            div.innerHTML = `
+                <div style="background: #FF6B9D; color: white; width: 35px; height: 35px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">${numero}</div>
+                <textarea rows="3" class="etape-text" required placeholder="Étape ${numero}..." style="flex: 1; padding: 10px; border: 2px solid #FFD700; border-radius: 10px; font-family: inherit;"></textarea>
+                <button type="button" onclick="this.parentElement.remove(); renumeroterEtapes()" style="background: #FF1744; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer; height: 35px;">−</button>
+            `;
+            container.appendChild(div);
+        }
+
+        function renumeroterEtapes() {
+            const etapes = document.querySelectorAll('#etapes-list > div');
+            etapes.forEach((etape, idx) => {
+                etape.querySelector('div').textContent = idx + 1;
+                etape.querySelector('textarea').placeholder = `Étape ${idx + 1}...`;
+            });
+        }
+
+        function sauvegarderNouvelleRecette(event) {
+            event.preventDefault();
+            
+            const nom = document.getElementById('nom-recette').value;
+            const auteur = document.getElementById('auteur-recette').value;
+            const categorie = document.getElementById('categorie-recette').value;
+            const temps = document.getElementById('temps-recette').value || 'N/A';
+            const portions = parseInt(document.getElementById('portions-recette').value);
+            const partager = document.getElementById('partager-recette').checked;
+            
+            const ingredients = Array.from(document.querySelectorAll('#ingredients-inputs > div'))
+                .map(row => ({
+                    n: row.querySelector('.ing-nom').value,
+                    q: row.querySelector('.ing-qte').value
+                }));
+            
+            const etapes = Array.from(document.querySelectorAll('#etapes-list .etape-text'))
+                .map(textarea => textarea.value);
+            
+            const nouvelleRecette = {
+                id: prochainId++,
+                nom, cat: categorie, temps, p: portions,
+                ing: ingredients,
+                rec: etapes,
+                perso: true
+            };
+            
+            recettesPerso.push(nouvelleRecette);
+            localStorage.setItem('recettesPerso', JSON.stringify(recettesPerso));
+            afficherRecettes();
+            
+            if (partager && auteur) {
+                const recetteCommunaute = {
+                    nom: nouvelleRecette.nom,
+                    cat: nouvelleRecette.cat,
+                    temps: nouvelleRecette.temps,
+                    p: nouvelleRecette.p,
+                    ing: nouvelleRecette.ing,
+                    rec: nouvelleRecette.rec,
+                    auteur: auteur,
+                    dateCreation: Date.now(),
+                    notesMoyenne: 0,
+                    nombreNotes: 0,
+                    nombreVues: 0
+                };
+
+                if (useMockData) {
+                    recetteCommunaute.id = 'comm_' + Date.now();
+                    recettesCommunaute.push(recetteCommunaute);
+                    afficherRecettesCommunaute();
+                    afficherStatsCommunaute();
+                } else {
+                    database.ref('recettes').push(recetteCommunaute);
+                }
+            }
+            
+            fermerModalNouvelleRecette();
+            afficherNotification(partager ? '✅ Créée et partagée !' : '✅ Recette créée !');
+        }
+
+        function noterRecette(id, note) {
+            notations[id] = note;
+            localStorage.setItem('notations', JSON.stringify(notations));
+            afficherRecettes();
+        }
+
+        function supprimerRecette(id) {
+            if (confirm('Supprimer cette recette ?')) {
+                recettesPerso = recettesPerso.filter(r => r.id !== id);
+                localStorage.setItem('recettesPerso', JSON.stringify(recettesPerso));
+                afficherRecettes();
+                afficherNotification('🗑️ Recette supprimée !');
+            }
+        }
+
+        function changerVue(vue) {
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById('view-' + vue).classList.add('active');
+        }
+
+        function afficherNotification(message) {
+            const notif = document.getElementById('sync-indicator');
+            document.getElementById('sync-text').textContent = message;
+            notif.classList.add('active');
+            
+            setTimeout(() => {
+                notif.classList.remove('active');
+            }, 3000);
+        }
+
+        window.onload = init;
+
+        window.onclick = function(event) {
+            if (event.target.id === 'modal-recette') fermerModalRecette();
+            if (event.target.id === 'modal-nouvelle-recette') fermerModalNouvelleRecette();
+        }
+    </script>
+</body>
+</html>
