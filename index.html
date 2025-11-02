@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Planificateur de Repas Complet - Version Unifiée</title>
     
-    <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
     
@@ -192,6 +191,7 @@
         .recette-item:active { cursor: grabbing; }
         .recette-item.dragging { opacity: 0.5; transform: scale(0.9); }
         .recette-item.perso { background: linear-gradient(135deg, #E6E6FA, #FFE4E1); border-color: #9370DB; }
+        .recette-item.communaute { background: linear-gradient(135deg, #E8F5E9, #F1F8E9); border-color: #4CAF50; }
 
         .badge {
             display: inline-block;
@@ -817,39 +817,47 @@
         </div>
 
         <div id="view-communaute" class="view">
-            <div class="card">
-                <h2>🌍 Recettes Partagées</h2>
-                
-                <div class="stats-grid" id="stats-communaute">
-                    <div class="stat-card">
-                        <div class="stat-number" id="stat-total">0</div>
-                        <div class="stat-label">Recettes partagées</div>
+            <div class="content">
+                <div class="card">
+                    <h2>🌍 Recettes Partagées</h2>
+                    
+                    <div class="stats-grid" id="stats-communaute">
+                        <div class="stat-card">
+                            <div class="stat-number" id="stat-total">0</div>
+                            <div class="stat-label">Recettes partagées</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="stat-notes">0</div>
+                            <div class="stat-label">Notes totales</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="stat-users">0</div>
+                            <div class="stat-label">Contributeurs</div>
+                        </div>
                     </div>
-                    <div class="stat-card">
-                        <div class="stat-number" id="stat-notes">0</div>
-                        <div class="stat-label">Notes totales</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-number" id="stat-users">0</div>
-                        <div class="stat-label">Contributeurs</div>
-                    </div>
-                </div>
 
-                <div class="filter-community">
-                    <button class="community-filter-btn active" onclick="filtrerCommunaute('toutes')">🌍 Toutes</button>
-                    <button class="community-filter-btn" onclick="filtrerCommunaute('populaires')">🔥 Populaires</button>
-                    <button class="community-filter-btn" onclick="filtrerCommunaute('recentes')">🆕 Récentes</button>
-                    <button class="community-filter-btn" onclick="filtrerCommunaute('mieuxnotees')">⭐ Mieux notées</button>
-                </div>
+                    <h3 style="color: #FF6B9D; margin-bottom: 15px;">🔥 Trier par :</h3>
+                    <div class="filter-community">
+                        <button class="community-filter-btn active" onclick="filtrerCommunauteTri('toutes')">🌍 Toutes</button>
+                        <button class="community-filter-btn" onclick="filtrerCommunauteTri('populaires')">🔥 Populaires</button>
+                        <button class="community-filter-btn" onclick="filtrerCommunauteTri('recentes')">🆕 Récentes</button>
+                        <button class="community-filter-btn" onclick="filtrerCommunauteTri('mieuxnotees')">⭐ Mieux notées</button>
+                    </div>
 
-                <div id="recette-list-communaute" class="recette-list"></div>
+                    <h3 style="color: #FF6B9D; margin: 20px 0 15px 0;">📂 Catégories :</h3>
+                    <div id="filters-communaute" class="filters"></div>
+                </div>
+                <div class="card">
+                    <h2>🍳 Recettes de la Communauté</h2>
+                    <div id="recette-list-communaute" class="recette-list"></div>
+                </div>
             </div>
         </div>
 
         <div id="view-planning" class="view">
             <div class="card">
                 <h2>📅 Planning de la Semaine</h2>
-                <p style="color: #666; margin-bottom: 20px;">Glissez-déposez vos recettes sur les repas</p>
+                <p style="color: #666; margin-bottom: 20px;">✨ Glissez-déposez vos recettes (locales ou communautaires) sur les repas</p>
                 <div id="planning-complet" class="planning-grid"></div>
                 <div class="action-buttons">
                     <button class="action-btn danger" onclick="viderPlanning()">🗑️ Vider</button>
@@ -3057,7 +3065,8 @@
         let planning = {};
         let notations = {};
         let categorieActive = 'Tous';
-        let filtreCommunaute = 'toutes';
+        let categorieCommunaute = 'Tous';
+        let filtreCommunauteTri = 'toutes';
         let recetteActive = null;
         let prochainId = 1000;
         let ingredientsCopies = new Set();
@@ -3065,6 +3074,7 @@
         let supermarcheChoisi = null;
         let urlSupermarche = null;
         let draggedRecetteId = null;
+        let draggedRecetteType = null;
 
         const supermarchesUrls = {
             'auchan': 'https://www.auchan.fr/courses-drive',
@@ -3077,6 +3087,7 @@
             chargerDonnees();
             chargerRecettesCommunaute();
             afficherFiltres();
+            afficherFiltresCommunaute();
             afficherRecettes();
             afficherPlanning();
             mettreAJourBadgeCourses();
@@ -3119,6 +3130,34 @@
                         notesMoyenne: 4.5,
                         nombreNotes: 12,
                         nombreVues: 145
+                    },
+                    {
+                        id: 'comm2',
+                        nom: 'Poulet Rôti Épicé',
+                        auteur: 'ChefMartin',
+                        cat: 'Viandes',
+                        temps: '1h30',
+                        p: 6,
+                        ing: [{n: 'Poulet', q: '1.5kg'},{n: 'Épices', q: '3 c.à.s'},{n: 'Citron', q: '2'}],
+                        rec: ['Mélanger épices','Frotter le poulet','Four 200°C 1h30','Arroser régulièrement'],
+                        dateCreation: Date.now() - 172800000,
+                        notesMoyenne: 4.8,
+                        nombreNotes: 20,
+                        nombreVues: 230
+                    },
+                    {
+                        id: 'comm3',
+                        nom: 'Salade Quinoa Light',
+                        auteur: 'HealthyLife',
+                        cat: 'Diabétique',
+                        temps: '20min',
+                        p: 4,
+                        ing: [{n: 'Quinoa', q: '200g'},{n: 'Légumes', q: '400g'},{n: 'Citron', q: '1'}],
+                        rec: ['Cuire quinoa','Couper légumes','Mélanger','Assaisonner citron'],
+                        dateCreation: Date.now() - 86400000,
+                        notesMoyenne: 4.2,
+                        nombreNotes: 8,
+                        nombreVues: 95
                     }
                 ];
                 afficherRecettesCommunaute();
@@ -3140,6 +3179,10 @@
             return [...recettesPredefinies, ...recettesPerso];
         }
 
+        function getToutesRecettesAvecCommunaute() {
+            return [...recettesPredefinies, ...recettesPerso, ...recettesCommunaute];
+        }
+
         function afficherFiltres() {
             const html = categories.map(cat => {
                 const active = cat === categorieActive ? 'active' : '';
@@ -3148,14 +3191,29 @@
             document.getElementById('filters').innerHTML = html;
         }
 
+        function afficherFiltresCommunaute() {
+            const categoriesSansTous = categories.filter(c => c !== 'Tous' && c !== 'Mes Recettes');
+            const html = ['Tous', ...categoriesSansTous].map(cat => {
+                const active = cat === categorieCommunaute ? 'active' : '';
+                return `<button class="filter-btn ${active}" onclick="changerCategorieCommunaute('${cat}')">${cat}</button>`;
+            }).join('');
+            document.getElementById('filters-communaute').innerHTML = html;
+        }
+
         function changerCategorie(cat) {
             categorieActive = cat;
             afficherFiltres();
             afficherRecettes();
         }
 
-        function filtrerCommunaute(filtre) {
-            filtreCommunaute = filtre;
+        function changerCategorieCommunaute(cat) {
+            categorieCommunaute = cat;
+            afficherFiltresCommunaute();
+            afficherRecettesCommunaute();
+        }
+
+        function filtrerCommunauteTri(filtre) {
+            filtreCommunauteTri = filtre;
             document.querySelectorAll('.community-filter-btn').forEach(btn => btn.classList.remove('active'));
             event.target.classList.add('active');
             afficherRecettesCommunaute();
@@ -3188,6 +3246,7 @@
                 <div class="recette-item ${r.perso ? 'perso' : ''}" 
                      draggable="true" 
                      data-recette-id="${r.id}"
+                     data-recette-type="locale"
                      ondragstart="dragStart(event)"
                      ondragend="dragEnd(event)"
                      onclick="ouvrirModal(${r.id}, 'locale')">
@@ -3218,7 +3277,11 @@
 
             let recettesFiltrees = [...recettesCommunaute];
             
-            switch(filtreCommunaute) {
+            if (categorieCommunaute !== 'Tous') {
+                recettesFiltrees = recettesFiltrees.filter(r => r.cat === categorieCommunaute);
+            }
+            
+            switch(filtreCommunauteTri) {
                 case 'populaires':
                     recettesFiltrees.sort((a, b) => (b.nombreVues || 0) - (a.nombreVues || 0));
                     break;
@@ -3230,6 +3293,11 @@
                     break;
             }
 
+            if (recettesFiltrees.length === 0) {
+                liste.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><h3>Aucune recette dans cette catégorie</h3><p>Essayez une autre catégorie !</p></div>';
+                return;
+            }
+
             liste.innerHTML = recettesFiltrees.map(r => {
                 const etoiles = [1,2,3,4,5].map(i => {
                     const classe = i <= (r.notesMoyenne || 0) ? 'filled' : 'empty';
@@ -3237,7 +3305,13 @@
                 }).join('');
                 
                 return `
-                <div class="recette-item" onclick="ouvrirModal('${r.id}', 'communaute')">
+                <div class="recette-item communaute" 
+                     draggable="true"
+                     data-recette-id="${r.id}"
+                     data-recette-type="communaute"
+                     ondragstart="dragStart(event)"
+                     ondragend="dragEnd(event)"
+                     onclick="ouvrirModal('${r.id}', 'communaute')">
                     <span class="badge">${r.cat}</span>
                     <span class="community-badge">🌍 Communauté</span>
                     ${r.nombreVues > 100 ? '<span class="trending-badge">🔥 Trending</span>' : ''}
@@ -3287,6 +3361,7 @@
                                 <div class="repas-content ${!midi ? 'empty' : ''}">
                                     ${midi ? `
                                         <div class="plat-info">${midi.nom}</div>
+                                        ${midi.auteur ? '<div style="font-size: 0.8em; color: #666;">🌍 Recette communautaire</div>' : ''}
                                         <button class="delete-btn" onclick="retirerRepas('${jour}', 'midi')">Retirer</button>
                                     ` : '<span style="font-size: 0.85em; color: #999;">Glissez une recette</span>'}
                                 </div>
@@ -3301,6 +3376,7 @@
                                 <div class="repas-content ${!soir ? 'empty' : ''}">
                                     ${soir ? `
                                         <div class="plat-info">${soir.nom}</div>
+                                        ${soir.auteur ? '<div style="font-size: 0.8em; color: #666;">🌍 Recette communautaire</div>' : ''}
                                         <button class="delete-btn" onclick="retirerRepas('${jour}', 'soir')">Retirer</button>
                                     ` : '<span style="font-size: 0.85em; color: #999;">Glissez une recette</span>'}
                                 </div>
@@ -3324,6 +3400,7 @@
 
         function dragStart(e) {
             draggedRecetteId = e.target.dataset.recetteId;
+            draggedRecetteType = e.target.dataset.recetteType;
             e.target.classList.add('dragging');
             e.dataTransfer.effectAllowed = 'move';
         }
@@ -3349,7 +3426,13 @@
             const jour = e.currentTarget.dataset.jour;
             const moment = e.currentTarget.dataset.moment;
             
-            const recette = getToutesRecettes().find(r => r.id == draggedRecetteId);
+            let recette;
+            if (draggedRecetteType === 'communaute') {
+                recette = recettesCommunaute.find(r => r.id === draggedRecetteId);
+            } else {
+                recette = getToutesRecettes().find(r => r.id == draggedRecetteId);
+            }
+            
             if (!recette) return;
             
             if (!planning[jour]) planning[jour] = {};
