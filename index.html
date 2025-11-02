@@ -795,8 +795,8 @@
 
         <div class="nav-buttons">
             <button class="nav-btn active" onclick="changerVue('recettes')">📖 Mes Recettes</button>
-            <button class="nav-btn" onclick="changerVue('communaute')">🌍 Communauté</button>
-            <button class="nav-btn" onclick="changerVue('planning')">📅 Planning Hebdo</button>
+            <button class="nav-btn" onclick="changerVue('communaute')">🌍 Communauté + Planning</button>
+            <button class="nav-btn" onclick="changerVue('planning')">📅 Mon Planning</button>
             <button class="nav-btn" onclick="changerVue('courses')">🛒 Liste de Courses</button>
         </div>
 
@@ -846,10 +846,19 @@
 
                     <h3 style="color: #FF6B9D; margin: 20px 0 15px 0;">📂 Catégories :</h3>
                     <div id="filters-communaute" class="filters"></div>
+
+                    <h2 style="margin-top: 30px;">🍳 Recettes de la Communauté</h2>
+                    <p style="color: #666; margin-bottom: 15px;">✨ Glissez les recettes vers le planning à droite →</p>
+                    <div id="recette-list-communaute" class="recette-list"></div>
                 </div>
                 <div class="card">
-                    <h2>🍳 Recettes de la Communauté</h2>
-                    <div id="recette-list-communaute" class="recette-list"></div>
+                    <h2>📅 Planning Hebdomadaire</h2>
+                    <p style="color: #666; margin-bottom: 20px;">← Glissez-déposez les recettes communautaires ici</p>
+                    <div id="planning-communaute" class="planning-grid"></div>
+                    <div class="action-buttons">
+                        <button class="action-btn danger" onclick="viderPlanning()">🗑️ Vider</button>
+                        <button class="action-btn success" onclick="genererCourses()">🛒 Générer Courses</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -3392,6 +3401,11 @@
             }).join('');
             
             document.getElementById('planning-complet').innerHTML = html;
+            // Afficher aussi dans la vue communauté
+            const planningCommunaute = document.getElementById('planning-communaute');
+            if (planningCommunaute) {
+                planningCommunaute.innerHTML = html;
+            }
         }
 
         function viderPlanning() {
